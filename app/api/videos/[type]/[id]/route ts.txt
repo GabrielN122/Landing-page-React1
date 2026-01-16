@@ -1,0 +1,39 @@
+import { NextResponse } from "next/server"
+
+const TMDB_API_KEY = process.env.TMDB_API_KEY
+
+export async function GET(request: Request, { params }: { params: Promise<{ type: string; id: string }> }) {
+  const { type, id } = await params
+
+  if (!TMDB_API_KEY) {
+    return NextResponse.json({ error: "API key not configured" }, { status: 500 })
+  }
+
+  try {
+    // Tentar primeiro em português
+    let res = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_API_KEY}&language=pt-BR`)
+    let data = await res.json()
+    let videos = data.results || []
+
+    // Se não encontrar, buscar em inglês
+    if (videos.length === 0) {
+      res = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_API_KEY}&language=en-US`)
+      data = await res.json()
+      videos = data.results || []
+    }
+
+    // Buscar trailer do YouTube
+    const trailer =
+      videos.find((v: { site: string; type: string }) => v.site === "YouTube" && v.type === "Trailer") ||
+      videos.find((v: { site: string; type: string }) => v.site === "YouTube" && v.type === "Teaser") ||
+      videos.find((v: { site: string }) => v.site === "YouTube")
+
+    if (trailer) {
+      return NextResponse.json({ key: trailer.key, name: trailer.name })
+    }
+
+    return NextResponse.json({ key: null })
+  } catch {
+    return NextResponse.json({ error: "Failed to fetch videos" }, { status: 500 })
+  }
+}
